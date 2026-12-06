@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Inventory Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f6fb; margin: 0; padding: 20px; }
+    .box { max-width: 980px; margin: auto; }
+    .top-bar { background: #17243a; color: #fff; padding: 14px 18px; border-radius: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    .card { background: #fff; padding: 16px; border-radius: 10px; }
+    .panel { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 8px; text-align: left; font-size: 14px; }
+    input, select, button { padding: 7px 10px; margin: 4px 6px 4px 0; }
+    button { background: #2563eb; color: #fff; border: none; border-radius: 6px; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button.del { background: #dc2626; }
+    button.del:hover { background: #b91c1c; }
+    button.sec { background: #475569; }
+    .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .cards, .two-col { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="top-bar">
+      <div>
+        <strong>Inventory Web Dashboard</strong>
+        <span id="userBadge" style="margin-left:10px; color:#93c5fd; font-size:13px;">Guest (Read/Sale Mode)</span>
+      </div>
+      <div id="loginBox">
+        <input id="loginUser" placeholder="Username (admin / staff)" style="width:150px;" />
+        <input id="loginPass" type="password" placeholder="Password" style="width:120px;" />
+        <button onclick="doLogin()">Login</button>
+      </div>
+      <div id="logoutBox" style="display:none;">
+        <button class="sec" onclick="doLogout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="cards">
+      <div class="card"><div>Total Products</div><h3 id="pCount">0</h3></div>
+      <div class="card"><div>Available Stock</div><h3 id="sCount">0</h3></div>
+      <div class="card"><div>Low Stock</div><h3 id="lCount">0</h3></div>
+      <div class="card"><div>Total Sales</div><h3 id="saleCount">₹0</h3></div>
+    </div>
+
+    <div class="panel admin-only">
+      <h4>Add New Product (Admin)</h4>
+      <input id="pName" placeholder="Product Name *" />
+      <input id="pSku" placeholder="SKU (जैसे SKU-1002) *" />
+      <select id="pCat">
+        <option value="Electronics">Electronics</option>
+        <option value="Clothing">Clothing</option>
+        <option value="Food">Food</option>
+        <option value="Furniture">Furniture</option>
+        <option value="Stationery">Stationery</option>
+        <option value="Other">Other</option>
+      </select>
+      <input id="pBuy" type="number" step="0.01" placeholder="Purchase Price *" style="width:130px;" />
+      <input id="pSell" type="number" step="0.01" placeholder="Selling Price *" style="width:130px;" />
+      <input id="pQty" type="number" placeholder="Quantity *" style="width:100px;" />
+      <input id="pMin" type="number" value="5" placeholder="Min Stock" style="width:100px;" />
+      <button onclick="addProduct()">Add Product</button>
+      <div id="addMsg" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="two-col admin-only">
+      <div class="panel">
+        <h4>Add Supplier (Admin)</h4>
+        <input id="supName" placeholder="Supplier Name *" />
+        <input id="supPhone" placeholder="Phone Number *" />
+        <input id="supEmail" placeholder="Email (optional)" />
+        <button onclick="addSupplier()">Save Supplier</button>
+        <div id="supMsg" style="margin-top:8px;font-size:13px;"></div>
+      </div>
+
+      <div class="panel">
+        <h4>Stock Purchase (+Stock) (Admin)</h4>
+        <select id="purSup"></select>
+        <input id="purSku" placeholder="Product SKU *" style="width:130px;" />
+        <input id="purQty" type="number" value="10" min="1" style="width:80px;" />
+        <input id="purCost" type="number" step="0.01" placeholder="Unit Cost ₹ *" style="width:110px;" />
+        <button onclick="addPurchase()">Add Stock</button>
+        <div id="purMsg" style="margin-top:8px;font-size:13px;"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="editBox" style="display:none; border: 2px solid #2563eb;">
+      <h4>Edit Product (Admin)</h4>
+      <input type="hidden" id="editId" />
+      <input id="editName" placeholder="Product Name" />
+      <input id="editSku" placeholder="SKU" />
+      <select id="editCat">
+        <option value="Electronics">Electronics</option>
+        <option value="Clothing">Clothing</option>
+        <option value="Food">Food</option>
+        <option value="Furniture">Furniture</option>
+        <option value="Stationery">Stationery</option>
+        <option value="Other">Other</option>
+      </select>
+      <input id="editSell" type="number" step="0.01" placeholder="Selling Price" style="width:130px;" />
+      <input id="editQty" type="number" placeholder="Quantity" style="width:100px;" />
+      <input id="editMin" type="number" placeholder="Min Stock" style="width:100px;" />
+      <button onclick="saveEdit()">Save Changes</button>
+      <button class="sec" onclick="cancelEdit()">Cancel</button>
+    </div>
+
+    <div class="panel">
+      <h4>Quick Sale</h4>
+      <input id="skuInput" placeholder="SKU लिखो (जैसे WM001)" />
+      <input id="qtyInput" type="number" value="1" min="1" style="width:70px;" />
+      <button onclick="makeSale()">Sell</button>
+      <div id="msg" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="panel">
+      <h4>Category Stock Chart</h4>
+      <canvas id="myChart" height="80"></canvas>
+    </div>
+
+    <div class="panel">
+      <h4>Products List</h4>
+      <input id="searchBox" placeholder="Search..." oninput="loadProducts(1)" />
+      <label><input type="checkbox" id="lowCheck" onchange="loadProducts(1)" /> Low Stock Only</label>
+      <button class="sec" onclick="window.location='/api/export/products'">Export Products CSV</button>
+      <button class="sec" onclick="window.location='/api/export/sales'">Export Sales CSV</button>
+      <table>
+        <thead>
+          <tr><th>Name</th><th>SKU</th><th>Category</th><th>Price</th><th>Stock</th><th>Min</th><th class="admin-col">Actions</th></tr>
+        </thead>
+        <tbody id="prodRows"></tbody>
+      </table>
+      <div class="pager">
+        <button class="sec" onclick="changePage(-1)">Prev</button>
+        <span id="pageText">Page 1 of 1</span>
+        <button class="sec" onclick="changePage(1)">Next</button>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h4>Recent Sales</h4>
+        <table>
+          <thead><tr><th>Item</th><th>Qty</th><th>Total</th><th>Date</th></tr></thead>
+          <tbody id="salesRows"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h4>Stock Ledger (Recent)</h4>
+        <table>
+          <thead><tr><th>SKU</th><th>Type</th><th>Change</th><th>Bal</th></tr></thead>
+          <tbody id="txnRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let chart;
+    let currentPage = 1;
+    let totalPages = 1;
+    let currentItems = [];
+    let currentUser = { username: null, role: 'guest' };
+
+    function authHeaders() {
+      return {
+        'Content-Type': 'application/json',
+        'X-Role': currentUser.role || 'guest'
+      };
+    }
+
+    function applyRoleUI() {
+      const isAdmin = currentUser.role === 'admin';
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = isAdmin ? '' : 'none';
+      });
+      document.querySelectorAll('.admin-col').forEach(el => {
+        el.style.display = isAdmin ? '' : 'none';
+      });
+      if (!isAdmin) editBox.style.display = 'none';
+
+      if (currentUser.username) {
+        userBadge.textContent = `${currentUser.username} (${currentUser.role.toUpperCase()})`;
+        loginBox.style.display = 'none';
+        logoutBox.style.display = 'inline-block';
+      } else {
+        userBadge.textContent = 'Guest (Read/Sale Mode)';
+        loginBox.style.display = 'inline-block';
+        logoutBox.style.display = 'none';
+      }
+      loadProducts(currentPage);
+    }
+
+    async function doLogin() {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: loginUser.value.trim(),
+          password: loginPass.value
+        })
+      });
+      const out = await r.json();
+      if (!r.ok) {
+        alert(out.error || 'Login failed');
+        return;
+      }
+      currentUser = out;
+      loginPass.value = '';
+      applyRoleUI();
+    }
+
+    function doLogout() {
+      currentUser = { username: null, role: 'guest' };
+      applyRoleUI();
+    }
+
+    async function loadDash() {
+      const r = await fetch('/api/dashboard');
+      const d = await r.json();
+      pCount.textContent = d.total_products;
+      sCount.textContent = d.total_stock;
+      lCount.textContent = d.low_stock;
+      saleCount.textContent = "₹" + d.total_sales.toFixed(2);
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById('myChart'), {
+        type: 'bar',
+        data: {
+          labels: d.categories,
+          datasets: [{ label: 'Stock', data: d.category_stock, backgroundColor: '#2563eb' }]
+        }
+      });
+    }
+
+    async function loadSuppliers() {
+      const r = await fetch('/api/suppliers');
+      const d = await r.json();
+      if (!d.items.length) {
+        purSup.innerHTML = '<option value="0">पहले Supplier जोड़ो</option>';
+        return;
+      }
+      purSup.innerHTML = d.items.map(s => `<option value="${s.id}">${s.name} (${s.phone})</option>`).join('');
+    }
+
+    async function addSupplier() {
+      const r = await fetch('/api/suppliers', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: supName.value.trim(),
+          phone: supPhone.value.trim(),
+          email: supEmail.value.trim()
+        })
+      });
+      const out = await r.json();
+      supMsg.style.color = r.ok ? '#059669' : '#dc2626';
+      supMsg.textContent = out.error || out.message;
+      if (r.ok) {
+        supName.value = '';
+        supPhone.value = '';
+        supEmail.value = '';
+        loadSuppliers();
+      }
+    }
+
+    async function addPurchase() {
+      const r = await fetch('/api/purchases', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          supplier_id: Number(purSup.value),
+          sku: purSku.value.trim(),
+          quantity_added: Number(purQty.value),
+          unit_cost: Number(purCost.value)
+        })
+      });
+      const out = await r.json();
+      purMsg.style.color = r.ok ? '#059669' : '#dc2626';
+      purMsg.textContent = out.error || out.message;
+      if (r.ok) {
+        purSku.value = '';
+        purCost.value = '';
+        loadDash();
+        loadProducts(currentPage);
+        loadHistory();
+      }
+    }
+
+    async function loadHistory() {
+      const r = await fetch('/api/history');
+      const d = await r.json();
+      salesRows.innerHTML = d.sales.map(s => `
+        <tr>
+          <td>${s.product_name} (${s.sku})</td>
+          <td>${s.quantity_sold}</td>
+          <td>₹${Number(s.total_amount).toFixed(2)}</td>
+          <td>${s.sale_date}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No sales yet.</td></tr>';
+
+      txnRows.innerHTML = d.transactions.map(t => `
+        <tr>
+          <td>${t.sku}</td>
+          <td>${t.txn_type}</td>
+          <td>${t.quantity_change > 0 ? '+' + t.quantity_change : t.quantity_change}</td>
+          <td>${t.balance_after}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4">No transactions yet.</td></tr>';
+    }
+
+    async function loadProducts(page = 1) {
+      currentPage = page;
+      const isAdmin = currentUser.role === 'admin';
+      const q = encodeURIComponent(searchBox.value.trim());
+      const low = lowCheck.checked ? '1' : '0';
+      const r = await fetch(`/api/products?q=${q}&low_stock=${low}&page=${currentPage}&per_page=10`);
+      const d = await r.json();
+      currentPage = d.page;
+      totalPages = d.total_pages;
+      currentItems = d.items;
+      pageText.textContent = `Page ${currentPage} of ${totalPages} (Total: ${d.total})`;
+
+      prodRows.innerHTML = currentItems.map(item => `
+        <tr>
+          <td>${item.name}</td>
+          <td>${item.sku}</td>
+          <td>${item.category}</td>
+          <td>₹${Number(item.selling_price).toFixed(2)}</td>
+          <td>${item.quantity}</td>
+          <td>${item.min_stock}</td>
+          <td class="admin-col" style="display:${isAdmin ? '' : 'none'};">
+            <button onclick="startEdit(${item.id})">Edit</button>
+            <button class="del" onclick="deleteProduct(${item.id}, '${item.name.replace(/'/g, "\\'")}')">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function changePage(step) {
+      const next = currentPage + step;
+      if (next >= 1 && next <= totalPages) loadProducts(next);
+    }
+
+    function startEdit(id) {
+      const item = currentItems.find(x => x.id === id);
+      if (!item) return;
+      editId.value = item.id;
+      editName.value = item.name;
+      editSku.value = item.sku;
+      editCat.value = item.category;
+      editSell.value = item.selling_price;
+      editQty.value = item.quantity;
+      editMin.value = item.min_stock;
+      editBox.style.display = 'block';
+    }
+
+    function cancelEdit() {
+      editBox.style.display = 'none';
+    }
+
+    async function saveEdit() {
+      const id = editId.value;
+      const r = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: editName.value.trim(),
+          sku: editSku.value.trim(),
+          category: editCat.value,
+          selling_price: Number(editSell.value),
+          quantity: Number(editQty.value),
+          min_stock: Number(editMin.value)
+        })
+      });
+      const out = await r.json();
+      addMsg.style.color = r.ok ? '#059669' : '#dc2626';
+      addMsg.textContent = out.error || out.message;
+      if (r.ok) {
+        editBox.style.display = 'none';
+        loadDash();
+        loadProducts(currentPage);
+        loadHistory();
+      }
+    }
+
+    async function deleteProduct(id, name) {
+      if (!confirm(`क्या तुम '${name}' को डिलीट करना चाहते हो?`)) return;
+      const r = await fetch(`/api/products/${id}`, {
+        method: 'DELETE',
+        headers: authHeaders()
+      });
+      const out = await r.json();
+      addMsg.style.color = r.ok ? '#059669' : '#dc2626';
+      addMsg.textContent = out.error || out.message;
+      if (r.ok) {
+        loadDash();
+        loadProducts(currentPage);
+        loadHistory();
+      }
+    }
+
+    async function addProduct() {
+      const r = await fetch('/api/products', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          name: pName.value.trim(),
+          sku: pSku.value.trim(),
+          category: pCat.value,
+          purchase_price: Number(pBuy.value),
+          selling_price: Number(pSell.value),
+          quantity: Number(pQty.value),
+          min_stock: Number(pMin.value)
+        })
+      });
+      const out = await r.json();
+      addMsg.style.color = r.ok ? '#059669' : '#dc2626';
+      addMsg.textContent = out.error || out.message;
+      if (r.ok) {
+        pName.value = '';
+        pSku.value = '';
+        pBuy.value = '';
+        pSell.value = '';
+        pQty.value = '';
+        loadDash();
+        loadProducts(1);
+        loadHistory();
+      }
+    }
+
+    async function makeSale() {
+      const r = await fetch('/api/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sku: skuInput.value.trim(), quantity_sold: Number(qtyInput.value) })
+      });
+      const out = await r.json();
+      msg.textContent = out.error ? out.error : `बिक गया! Total: ₹${out.total_amount} | बचा स्टॉक: ${out.remaining_stock}`;
+      loadDash();
+      loadProducts(currentPage);
+      loadHistory();
+    }
+
+    applyRoleUI();
+    loadDash();
+    loadSuppliers();
+    loadHistory();
+  </script>
+</body>
+</html>
